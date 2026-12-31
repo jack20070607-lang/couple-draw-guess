@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>双人你画我猜 · 我们的专属画板</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- ==================== 1. 首页 ==================== -->
+  <main id="lobbyView" class="lobby-view">
+    <div class="lobby-shell">
+      <header class="brand-header">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <path d="M23.5 6.5L29.5 12.5L13 29H7V23L23.5 6.5Z" stroke="#3D2F31" stroke-width="2.3" stroke-linejoin="round"/>
+            <path d="M20 10L26 16" stroke="#F25C84" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M7 29H29" stroke="#E4CBD0" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-dot">♥</span>
+        </div>
+        <h1 class="brand-title">双人你画我猜</h1>
+        <p class="brand-sub">异地实时同步 · 永久免费专属画板</p>
+      </header>
+
+      <div id="inviteBanner" class="invite-pill hidden"></div>
+
+      <section class="lobby-form">
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="nicknameInput">我的昵称（选填）</label>
+          </div>
+          <input
+            id="nicknameInput"
+            class="input-line"
+            type="text"
+            maxlength="10"
+            placeholder="例如：小熊 / 宝贝"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="roomIdInput">4 位数字房间号</label>
+            <button id="randomRoomBtn" class="text-link-btn" type="button">🎲 随机房号</button>
+          </div>
+          <input
+            id="roomIdInput"
+            class="input-line room-code-input"
+            type="tel"
+            inputmode="numeric"
+            maxlength="4"
+            placeholder="如 0520"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="cta-stack">
+          <button id="createRoomBtn" class="btn-primary" type="button">✨ 创建房间（我先画）</button>
+          <button id="joinRoomBtn" class="btn-secondary" type="button">💭 加入房间（我来猜）</button>
+        </div>
+      </section>
+
+      <footer class="lobby-footer">
+        <button id="localDemoBtn" class="demo-trigger" type="button">本地试画体验</button>
+        <span class="net-status">
+          <span id="lobbyNetDot" class="net-dot"></span>
+          <span id="lobbyNetText">实时通道就绪</span>
+        </span>
+      </footer>
+    </div>
+  </main>
+
+  <!-- ==================== 2. 游戏画板页 ==================== -->
+  <main id="gameView" class="game-view hidden">
+    <!-- 顶部状态栏 -->
+    <header class="top-bar">
+      <div class="top-group">
+        <button id="leaveBtn" class="icon-back" type="button" title="返回首页">←</button>
+        <span id="roundPill" class="pill pill-round">第 1 轮</span>
+        <button id="roomCopyPill" class="pill pill-room" type="button">
+          #<strong id="roomCodeLabel">0520</strong>
+        </button>
+        <button id="localSwitchBtn" class="pill pill-local hidden" type="button">🔀 视角</button>
+      </div>
+
+      <span id="timerPill" class="pill pill-timer">⏱ 90s</span>
+
+      <div class="scores">
+        <span id="hostScoreChip" class="score-item active">
+          <span id="hostRoleIcon">🎨</span>
+          <span id="hostNameLabel" class="score-name">房主</span>
+          <span id="hostScoreVal" class="score-num">0</span>
+        </span>
+        <span id="guestScoreChip" class="score-item">
+          <span id="guestRoleIcon">💭</span>
+          <span id="guestNameLabel" class="score-name">等待Ta</span>
+          <span id="guestScoreVal" class="score-num">0</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- 题目提示条 -->
+    <section id="promptBar" class="prompt-bar drawer">
+      <div class="prompt-top">
+        <span id="roleTag" class="role-tag">画手</span>
+        <span id="promptMain" class="prompt-main">第一次吃火锅的店</span>
+      </div>
+      <div class="prompt-bottom">
+        <span id="promptCat" class="prompt-cat">共同回忆</span>
+        <div class="prompt-btns">
+          <button id="customWordBtn" class="chip-btn" type="button">✏️ 自拟</button>
+          <button id="changeWordBtn" class="chip-btn pink" type="button">🔄 换题</button>
+          <button id="saveArtBtn" class="chip-btn" type="button">💾 存画</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 网络重连弱提示 -->
+    <div id="connStrip" class="conn-strip hidden"></div>
+
+    <!-- 中间 Canvas 2D 画板 -->
+    <section class="canvas-stage">
+      <canvas id="drawCanvas"></canvas>
+      <span id="canvasBadge" class="canvas-badge">手指在画布上自由作画</span>
+
+      <!-- 等待另一半加入覆盖层 -->
+      <div id="waitingCover" class="waiting-cover hidden">
+        <div class="waiting-inner">
+          <div class="modal-icon">💌</div>
+          <div class="waiting-title">等待另一半加入房间</div>
+          <div id="waitingRoomCode" class="waiting-code">0520</div>
+          <p class="waiting-hint">点下方复制专属链接发给微信里的 Ta，点开即可秒进房间开始 90 秒倒计时！</p>
+          <div class="waiting-actions">
+            <button id="copyRoomOnlyBtn" class="btn-secondary" type="button">复制房号</button>
+            <button id="copyInviteLinkBtn" class="btn-primary" type="button">复制邀请链接</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部互动与工具区 -->
+    <section class="bottom-dock">
+      <!-- 画手工具栏 -->
+      <div id="drawerToolbar" class="toolbar">
+        <div class="toolbar-row">
+          <div id="colorList" class="color-list"></div>
+          <button id="eraserBtn" class="tool-pill" type="button">🧽 橡皮擦</button>
+        </div>
+        <div class="toolbar-row">
+          <div id="sizeList" class="size-list"></div>
+          <div class="tool-group">
+            <button id="undoBtn" class="tool-pill" type="button" disabled>↩ 撤销</button>
+            <button id="clearBtn" class="tool-pill danger" type="button" disabled>🗑 清空</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时猜词记录气泡 -->
+      <div id="chatFeed" class="chat-feed compact"></div>
+
+      <!-- 猜词者输入栏 -->
+      <form id="guessForm" class="guess-form hidden">
+        <input
+          id="guessInput"
+          class="guess-input"
+          type="text"
+          maxlength="30"
+          placeholder="猜猜 Ta 画的是什么..."
+          autocomplete="off"
+        />
+        <button id="sendGuessBtn" class="send-btn" type="submit">发送</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- ==================== 3. 回合结算弹窗 ==================== -->
+  <div id="roundModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div id="roundModalIcon" class="modal-icon">🎉</div>
+      <h2 id="roundModalTitle" class="modal-title">答对啦！</h2>
+      <div class="answer-box">
+        <span class="answer-label">本轮答案</span>
+        <span id="roundModalWord" class="answer-word">「第一次吃火锅的店」</span>
+      </div>
+      <p id="roundModalDesc" class="modal-desc"></p>
+      <p id="roundModalNext" class="modal-next"></p>
+      <div class="modal-actions">
+        <button id="modalSaveBtn" class="btn-secondary" type="button">💾 保存这幅画</button>
+        <button id="modalNextBtn" class="btn-primary" type="button">进入下一轮 ✨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 保存画作预览弹窗（微信长按存相册） ==================== -->
+  <div id="saveModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h2 class="modal-title">我们的灵魂画作 🖼️</h2>
+      <img id="savePreviewImg" class="save-preview-img" alt="灵魂画作预览" />
+      <p class="modal-desc">微信/手机端：<strong>长按上方图片</strong> 即可保存到手机相册</p>
+      <div class="modal-actions">
+        <button id="closeSaveModalBtn" class="btn-secondary" type="button">关闭</button>
+        <button id="downloadPngBtn" class="btn-primary" type="button">直接下载图片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 自定义出题弹窗（情侣专属彩蛋） ==================== -->
+  <div id="customWordModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h2 class="modal-title">✏️ 自拟专属题目</h2>
+      <div class="custom-form">
+        <input id="customWordInput" class="input-line" type="text" maxlength="16" placeholder="输入只有你们懂的词（如：楼下烤冷面）" />
+        <input id="customCatInput" class="input-line" type="text" maxlength="10" placeholder="分类提示（选填，默认：秘密彩蛋）" />
+      </div>
+      <div class="modal-actions">
+        <button id="cancelCustomBtn" class="btn-secondary" type="button">取消</button>
+        <button id="confirmCustomBtn" class="btn-primary" type="button">换上这题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- 本地打包的 MQTT 客户端（零外部 CDN 依赖） -->
+  <script src="./mqtt.min.js"></script>
+  <script src="./words.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
